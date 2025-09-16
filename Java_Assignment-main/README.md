@@ -1,203 +1,146 @@
-# 📦 OrderUp - Safe Ordering System
+# 🛒 OrderUp - Reliable Product Ordering API
 
-OrderUp is a **Spring Boot REST API** that processes product orders safely and consistently.  
-It ensures **thread-safety** while updating stock and provides **centralized exception handling** for predictable error responses.  
-The project includes **unit & integration tests** with **JaCoCo coverage reports** (80%+ on business logic and exception handling).
+**OrderUp** is a robust, production-grade **Spring Boot REST API** designed to handle product orders with guaranteed **thread-safety**, **centralized exception management**, and **comprehensive test coverage**. Built with a focus on clean architecture and consistent API behavior, it ensures that stock levels are updated safely, even under concurrent access.
 
 ---
 
-## 🚀 Features
-- ✅ Place an order for a product.
-- ✅ Thread-safe stock updates (prevents overselling).
-- ✅ Centralized error handling with clean JSON responses.
-- ✅ DTOs for clean separation between persistence and API.
-- ✅ Unit tests, integration tests, and JaCoCo coverage.
+## 🚀 Core Capabilities
+
+- 🧾 Submit product orders via a REST endpoint.
+- 🔐 Prevent overselling through thread-safe stock deductions.
+- 🧼 Clean JSON error responses powered by centralized exception handling.
+- 🧱 Clear separation of concerns using DTOs.
+- ✅ Comprehensive unit and integration testing with >80% coverage using **JaCoCo**.
 
 ---
 
-## 🏗 Design Overview
+## 🧠 Architecture Breakdown
 
-### 1. **Controller Layer**
-- `OrderController` handles incoming HTTP requests.
-- Accepts `OrderRequest` JSON, delegates to `OrderService`.
-- Returns `OrderResponse` DTO.
+### 🎯 Controller: `OrderController`
 
-### 2. **Service Layer**
-- `OrderService` contains business logic:
-    - Check product existence.
-    - Verify stock availability.
-    - Deduct stock safely.
-- **Thread-Safety Choice:**  
-  Stock deduction is wrapped in a `synchronized` block (or DB transaction if persistence layer is used).  
-  This ensures two threads cannot reduce stock simultaneously, preventing **overselling**.
+- Exposes `/orders` POST endpoint.
+- Accepts `OrderRequest` payload and returns `OrderResponse`.
+- Delegates all business logic to the service layer.
 
-### 3. **Entity & DTO**
-- **Entity:** Represents data stored in DB (e.g., `Product`).
-- **DTOs:**
-    - `OrderRequest` → client input (`productId`, `quantity`).
-    - `OrderResponse` → server output (`orderId`, `status`, etc.).
+### ⚙️ Service: `OrderService`
 
-### 4. **Global Exception Handling**
-- `GlobalExceptionHandler` is annotated with `@RestControllerAdvice`.
-- Uses **Spring AOP** under the hood to intercept exceptions globally.
-- Maps exceptions to HTTP responses:
-    - `NotFoundException` → `404 Not Found`.
-    - `InsufficientStockException` → `400 Bad Request`.
-    - Any other `Exception` → `500 Internal Server Error`.
+Handles all business rules:
 
----
+- Verifies product existence.
+- Checks available stock.
+- Deducts quantity using thread-safe logic.
 
-## 🔄 Flow of an Order
+> 🧵 **Concurrency Safe**:  
+> Critical stock updates are wrapped in a `synchronized` block (or handled via DB-level transactions) to prevent race conditions.
 
-```plaintext
-Client → OrderController → OrderService → Product DB → Response
-```
+### 🧩 Model Layer
 
-1. Client sends:
-   ```http
-   POST /orders
-   Content-Type: application/json
+- `Product` entity represents persisted data.
+- `OrderRequest` and `OrderResponse` act as clean transport models for the API.
 
-   {
-     "productId": 1,
-     "quantity": 2
-   }
-   ```
+### 🚨 Error Handling: `GlobalExceptionHandler`
 
-2. `OrderController` receives request → calls `OrderService`.
+Centralized using `@RestControllerAdvice`, it captures and formats exceptions such as:
 
-3. `OrderService`:
-    - Looks up product.
-    - Validates stock.
-    - Deducts stock safely.
-    - Returns `OrderResponse`.
+- `ProductNotFoundException` → `404 Not Found`
+- `InsufficientStockException` → `400 Bad Request`
+- Generic exceptions → `500 Internal Server Error`
 
-4. Response back to client:
-   ```json
-   {
-     "orderId": 101,
-     "productId": 1,
-     "quantity": 2,
-     "status": "CONFIRMED"
-   }
-   ```
-
-5. If error occurs, `GlobalExceptionHandler` sends structured JSON:
-   ```json
-   {
-     "timestamp": "2025-09-14T10:30:45Z",
-     "status": 404,
-     "error": "Not Found",
-     "message": "Product missing"
-   }
-   ```
+All errors follow a consistent structure for client-side clarity.
 
 ---
 
-## 🧪 Testing
+## 🔁 Order Processing Flow
 
-### ✅ Unit Tests
-- Cover business logic (`OrderService`).
-- Cover exception handling (`GlobalExceptionHandler`).
 
-### ✅ Integration Tests
-- Use **MockMvc** to simulate HTTP requests.
-- Verify successful orders and error cases.
+### 📥 Example Request
+Client → OrderController → OrderService → Product Repository → Response
 
-### ✅ JaCoCo Coverage
-Run:
-```bash
-  mvn clean test
-  mvn jacoco:report
-```
-Open coverage report at:
-```
-target/site/jacoco/index.html
-```
+POST /orders
+Content-Type: application/json
 
-Expected: **80%+ coverage** for `OrderService` and `GlobalExceptionHandler`.
-
----
-
-## 📌 How to Run
-
-1. Build and run:
-   ```bash
-   mvn spring-boot:run
-   ```
-
-2. API is available at:
-   ```
-   http://localhost:8080/orders
-   ```
-
----
-
-## 🔥 How to Test with curl
-
-### ✅ Successful Order
-```bash
-  curl -X POST http://localhost:8080/orders   -H "Content-Type: application/json"   -d '{"productId": 1, "quantity": 2}'
-```
-
-**Response:**
-```json
+{
+  "productId": 1,
+  "quantity": 2
+}
+📤 Example Success Response
 {
   "orderId": 101,
   "productId": 1,
   "quantity": 2,
   "status": "CONFIRMED"
 }
-```
 
----
-
-### ❌ Product Not Found
-```bash
-  curl -X POST http://localhost:8080/orders   -H "Content-Type: application/json"   -d '{"productId": 999, "quantity": 1}'
-```
-
-**Response:**
-```json
+❌ Example Error Response
 {
+  "timestamp": "2025-09-14T10:30:45Z",
   "status": 404,
   "error": "Not Found",
-  "message": "Product missing"
+  "message": "Product not found"
 }
-```
+🧪 Testing Strategy
+🔹 Unit Tests
 
----
+Validate business rules in OrderService.
 
-### ❌ Insufficient Stock
-```bash
-  curl -X POST http://localhost:8080/orders   -H "Content-Type: application/json"   -d '{"productId": 1, "quantity": 1000}'
-```
+Simulate error scenarios like missing products or insufficient stock.
 
-**Response:**
-```json
-{
-  "status": 400,
-  "error": "Insufficient Stock",
-  "message": "Out of stock"
-}
-```
+🔹 Integration Tests
 
----
+Use MockMvc to test full HTTP lifecycle.
 
-## 🛠 Technologies
-- Java 17+
-- Spring Boot 3.x
-- Spring Web / REST
-- JUnit 5 & MockMvc
-- Mockito
-- JaCoCo (coverage)
+Validate both success and failure cases through simulated POST requests.
 
----
+📊 Code Coverage with JaCoCo
+mvn clean test
+mvn jacoco:report
+Open report in browser:
 
-## 📊 Summary
-OrderUp provides:
-- A clean separation of concerns (Controller, Service, Exception Handling).
-- Safe stock updates with **thread-safety mechanisms**.
-- Centralized, AOP-powered exception handling.
-- Strong test coverage with JaCoCo.
+target/site/jacoco/index.html
 
+
+🎯 Goal: >80% coverage for core logic and exception handling.
+
+🧪 Manual Testing with curl
+✅ Place an Order
+
+curl -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -d '{"productId": 1, "quantity": 2}'
+
+❌ Product Not Found
+
+curl -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -d '{"productId": 999, "quantity": 1}'
+
+❌ Not Enough Stock
+
+   curl -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -d '{"productId": 1, "quantity": 1000}'
+
+▶️ Running the Application
+Prerequisites:
+
+Java 17+
+
+Maven 3.8+
+
+Start the server:
+mvn spring-boot:run
+
+
+API will be available at:
+
+http://localhost:8080/orders
+
+📌 Project Highlights
+
+Clean and modular architecture with proper layering.
+
+High reliability in concurrent environments.
+
+Consistent and informative error handling.
+
+80%+ tested business logic with automatic coverage reporting.
